@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Secure Vault — Passwort-Speicher</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%90%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- face-api.js (Gesichtserkennung), feste Version für Reproduzierbarkeit -->
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"
+    ></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-logo">🔐</span>
+        <span class="brand-name">Secure Vault</span>
+      </div>
+      <button id="lockBtn" class="btn ghost hidden" type="button">Sperren</button>
+    </header>
+
+    <main id="app">
+      <!-- ====================== Account-Übersicht ====================== -->
+      <section id="view-home" class="view">
+        <h1>Deine Accounts</h1>
+        <p class="muted">
+          Wähle einen Account zum Entsperren oder lege einen neuen an. Jeder
+          Account ist mit einer eigenen PIN verschlüsselt und kann zusätzlich
+          per Gesichtserkennung gesichert werden.
+        </p>
+        <div id="accountList" class="account-list"></div>
+        <button id="newAccountBtn" class="btn primary" type="button">
+          + Neuer Account
+        </button>
+        <p class="hint">
+          Alle Daten bleiben verschlüsselt nur auf diesem Gerät (im Browser).
+          Es gibt keinen Server. Lösche die Browserdaten = Tresor weg.
+        </p>
+      </section>
+
+      <!-- ====================== Account anlegen ====================== -->
+      <section id="view-create" class="view hidden">
+        <h1>Neuer Account</h1>
+        <label class="field">
+          <span>Account-Name</span>
+          <input id="createName" type="text" autocomplete="off" placeholder="z.B. Privat" />
+        </label>
+        <label class="field">
+          <span>PIN / Master-Passwort</span>
+          <input id="createPin" type="password" autocomplete="new-password" placeholder="Mindestens 6 Zeichen" />
+        </label>
+        <label class="field">
+          <span>PIN bestätigen</span>
+          <input id="createPin2" type="password" autocomplete="new-password" />
+        </label>
+
+        <div class="face-enroll">
+          <label class="checkbox">
+            <input id="enableFace" type="checkbox" />
+            <span>Gesichtserkennung als zusätzliche Entsperrung aktivieren</span>
+          </label>
+          <div id="enrollFaceArea" class="hidden">
+            <video id="enrollVideo" class="cam" autoplay muted playsinline></video>
+            <div class="cam-actions">
+              <button id="captureFaceBtn" class="btn" type="button">Gesicht aufnehmen</button>
+              <span id="enrollStatus" class="status"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="createCancelBtn" class="btn ghost" type="button">Abbrechen</button>
+          <button id="createSaveBtn" class="btn primary" type="button">Account erstellen</button>
+        </div>
+        <p id="createError" class="error"></p>
+      </section>
+
+      <!-- ====================== Entsperren ====================== -->
+      <section id="view-unlock" class="view hidden">
+        <h1 id="unlockTitle">Entsperren</h1>
+        <label class="field">
+          <span>PIN / Master-Passwort</span>
+          <input id="unlockPin" type="password" autocomplete="current-password" />
+        </label>
+
+        <div id="unlockFaceArea" class="hidden">
+          <p class="muted">Bitte schaue in die Kamera, um zusätzlich per Gesicht zu entsperren.</p>
+          <video id="unlockVideo" class="cam" autoplay muted playsinline></video>
+        </div>
+
+        <div class="row">
+          <button id="unlockCancelBtn" class="btn ghost" type="button">Zurück</button>
+          <button id="unlockBtn2" class="btn primary" type="button">Entsperren</button>
+        </div>
+        <p id="unlockStatus" class="status"></p>
+        <p id="unlockError" class="error"></p>
+      </section>
+
+      <!-- ====================== Tresor ====================== -->
+      <section id="view-vault" class="view hidden">
+        <div class="vault-head">
+          <h1 id="vaultTitle">Tresor</h1>
+          <input id="search" class="search" type="search" placeholder="Suchen…" />
+        </div>
+        <div id="entryList" class="entry-list"></div>
+        <button id="addEntryBtn" class="btn primary" type="button">+ Neuer Eintrag</button>
+        <button id="deleteAccountBtn" class="btn danger-ghost" type="button">Diesen Account löschen</button>
+      </section>
+    </main>
+
+    <!-- ====================== Eintrag-Dialog ====================== -->
+    <dialog id="entryDialog" class="dialog">
+      <form id="entryForm" method="dialog">
+        <h2 id="entryDialogTitle">Eintrag</h2>
+        <input type="hidden" id="entryId" />
+        <label class="field">
+          <span>Titel</span>
+          <input id="entryTitle" type="text" required placeholder="z.B. E-Mail" />
+        </label>
+        <label class="field">
+          <span>Benutzername / E-Mail</span>
+          <input id="entryUsername" type="text" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>Passwort</span>
+          <span class="pw-row">
+            <input id="entryPassword" type="text" autocomplete="off" />
+            <button id="genPwBtn" class="btn small" type="button">Generieren</button>
+          </span>
+        </label>
+        <label class="field">
+          <span>URL</span>
+          <input id="entryUrl" type="text" autocomplete="off" placeholder="https://" />
+        </label>
+        <label class="field">
+          <span>Notizen</span>
+          <textarea id="entryNotes" rows="3"></textarea>
+        </label>
+        <div class="row">
+          <button id="entryDeleteBtn" class="btn danger-ghost" type="button">Löschen</button>
+          <span class="spacer"></span>
+          <button id="entryCancelBtn" class="btn ghost" type="button">Abbrechen</button>
+          <button id="entrySaveBtn" class="btn primary" type="submit">Speichern</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
